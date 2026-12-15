@@ -1,0 +1,2875 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskFlow Mobile — Клікабельний UX-прототип</title>
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & ACCESSIBLE THEMES (WCAG AA >= 4.5:1)
+       ========================================================================== */
+    :root {
+      /* Outer desktop stage */
+      --stage-bg: #070b14;
+      --stage-surface: #111827;
+      --stage-border: #243045;
+      --stage-text: #f1f5f9;
+      --stage-muted: #94a3b8;
+      --stage-accent: #38bdf8;
+      --bezel-bg: #161d2b;
+      --bezel-border: #334155;
+
+      /* System font stack — zero external dependencies */
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --dur-screen: 260ms;
+      --dur-fast: 150ms;
+    }
+
+    /* Phone internal theme: Dark (Default) */
+    .phone-viewport[data-theme="dark"] {
+      --bg-app: #0f172a;
+      --bg-surface: #1e293b;
+      --bg-elevated: #263349;
+      --bg-hover: #2d3c56;
+      --border-subtle: #334155;
+      --border-strong: #475569;
+
+      --text-primary: #f8fafc;      /* 17.06:1 on bg-app, 13.98:1 on bg-surface */
+      --text-secondary: #cbd5e1;    /* 12.02:1 on bg-app, 9.85:1 on bg-surface */
+      --text-muted: #94a3b8;        /* 6.96:1 on bg-app, 5.71:1 on bg-surface */
+
+      --accent: #38bdf8;            /* 8.33:1 on bg-app */
+      --accent-hover: #7dd3fc;
+      --accent-soft: #0c2d48;
+      --accent-soft-text: #bae6fd;  /* 10.66:1 on accent-soft */
+      --on-accent: #082f49;         /* 6.48:1 on accent */
+
+      --danger-bg: #3b151d;
+      --danger-text: #fca5a5;       /* 8.44:1 on danger-bg */
+      --danger-border: #7f1d1d;
+
+      --warning-bg: #3a280c;
+      --warning-text: #fcd34d;      /* 9.78:1 on warning-bg */
+      --warning-border: #78350f;
+
+      --success-bg: #0d3326;
+      --success-text: #6ee7b7;      /* 9.07:1 on success-bg */
+      --success-border: #065f46;
+
+      --ring-track: #334155;
+      --nav-bg: rgba(15, 23, 42, 0.96);
+      --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.25);
+      --shadow-fab: 0 8px 20px rgba(8, 47, 73, 0.55);
+      --focus-ring: #7dd3fc;
+    }
+
+    /* Phone internal theme: Light */
+    .phone-viewport[data-theme="light"] {
+      --bg-app: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-elevated: #f1f5f9;
+      --bg-hover: #e2e8f0;
+      --border-subtle: #cbd5e1;
+      --border-strong: #94a3b8;
+
+      --text-primary: #0f172a;      /* 17.06:1 on bg-app, 17.85:1 on bg-surface */
+      --text-secondary: #334155;    /* 9.89:1 on bg-app, 10.35:1 on bg-surface */
+      --text-muted: #475569;        /* 7.24:1 on bg-app, 7.58:1 on bg-surface */
+
+      --accent: #0369a1;            /* 5.67:1 on bg-app, 5.93:1 on bg-surface */
+      --accent-hover: #075985;
+      --accent-soft: #e0f2fe;
+      --accent-soft-text: #075985;  /* 6.59:1 on accent-soft */
+      --on-accent: #ffffff;         /* 5.93:1 on accent */
+
+      --danger-bg: #fef2f2;
+      --danger-text: #b91c1c;       /* 5.91:1 on danger-bg */
+      --danger-border: #fecaca;
+
+      --warning-bg: #fffbeb;
+      --warning-text: #92400e;      /* 6.84:1 on warning-bg */
+      --warning-border: #fde68a;
+
+      --success-bg: #ecfdf5;
+      --success-text: #047857;      /* 5.21:1 on success-bg */
+      --success-border: #a7f3d0;
+
+      --ring-track: #cbd5e1;
+      --nav-bg: rgba(255, 255, 255, 0.96);
+      --shadow-card: 0 2px 8px rgba(15, 23, 42, 0.06);
+      --shadow-fab: 0 8px 20px rgba(3, 105, 161, 0.35);
+      --focus-ring: #0369a1;
+    }
+
+    /* Typography scale inside phone (Standard 16px vs Accessible Large 19px) */
+    .phone-viewport[data-text-size="normal"] {
+      --fs-base: 16px;
+      --fs-sm: 14px;
+      --fs-xs: 13px;
+      --fs-lg: 18px;
+      --fs-xl: 22px;
+      --fs-2xl: 28px;
+    }
+
+    .phone-viewport[data-text-size="large"] {
+      --fs-base: 19px;
+      --fs-sm: 16px;
+      --fs-xs: 15px;
+      --fs-lg: 21px;
+      --fs-xl: 25px;
+      --fs-2xl: 31px;
+    }
+
+    /* ==========================================================================
+       2. RESET & DESKTOP STAGE LAYOUT
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: var(--font-sans);
+      background: radial-gradient(circle at 50% 0%, #172036 0%, var(--stage-bg) 62%);
+      color: var(--stage-text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100dvh;
+    }
+
+    /* Subtle Desktop Top Bar outside the phone */
+    .prototype-topbar {
+      width: 100%;
+      max-width: 960px;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .topbar-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #bae6fd;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .topbar-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--stage-accent);
+    }
+
+    .topbar-screen-name {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--stage-text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-screen-step {
+      color: var(--stage-muted);
+      font-weight: 500;
+      margin-right: 4px;
+    }
+
+    .btn-reset-flow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 8px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--stage-border);
+      background: var(--stage-surface);
+      color: var(--stage-text);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background var(--dur-fast), border-color var(--dur-fast), transform var(--dur-fast);
+    }
+
+    .btn-reset-flow:hover {
+      background: #1e293b;
+      border-color: #475569;
+    }
+
+    .btn-reset-flow:active {
+      transform: scale(0.98);
+    }
+
+    .btn-reset-flow:focus-visible {
+      outline: 3px solid var(--stage-accent);
+      outline-offset: 2px;
+    }
+
+    /* Phone Stage Wrapper */
+    .stage-main {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 16px 24px;
+    }
+
+    /* Realistic 390x844 Mobile Frame */
+    .phone-frame {
+      position: relative;
+      width: 414px;
+      height: 868px;
+      max-height: calc(100dvh - 92px);
+      padding: 12px;
+      border-radius: 52px;
+      background: linear-gradient(145deg, #273247 0%, var(--bezel-bg) 45%, #0e1420 100%);
+      border: 2px solid var(--bezel-border);
+      box-shadow:
+        0 30px 70px rgba(0, 0, 0, 0.65),
+        0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Subtle side hardware buttons */
+    .phone-frame::before {
+      content: "";
+      position: absolute;
+      left: -4px;
+      top: 148px;
+      width: 3px;
+      height: 44px;
+      border-radius: 3px 0 0 3px;
+      background: #334155;
+      box-shadow: 0 58px 0 #334155;
+    }
+
+    .phone-frame::after {
+      content: "";
+      position: absolute;
+      right: -4px;
+      top: 174px;
+      width: 3px;
+      height: 68px;
+      border-radius: 0 3px 3px 0;
+      background: #334155;
+    }
+
+    .phone-viewport {
+      position: relative;
+      width: 390px;
+      height: 100%;
+      max-width: 100%;
+      border-radius: 40px;
+      overflow: hidden;
+      background: var(--bg-app);
+      color: var(--text-primary);
+      font-size: var(--fs-base);
+      line-height: 1.45;
+      display: flex;
+      flex-direction: column;
+      transition: background 220ms ease, color 220ms ease;
+    }
+
+    /* ==========================================================================
+       3. PHONE STATUS BAR & HOME INDICATOR
+       ========================================================================== */
+    .phone-status-bar {
+      flex-shrink: 0;
+      height: 44px;
+      padding: 10px 24px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+      background: var(--bg-app);
+      position: relative;
+      z-index: 20;
+      user-select: none;
+    }
+
+    .dynamic-island {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 96px;
+      height: 24px;
+      border-radius: 999px;
+      background: #020617;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    .status-icons {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .phone-home-indicator {
+      flex-shrink: 0;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-app);
+      z-index: 20;
+    }
+
+    .phone-home-indicator::after {
+      content: "";
+      width: 124px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--text-muted);
+      opacity: 0.45;
+    }
+
+    /* ==========================================================================
+       4. SCREEN CONTAINER & TRANSITIONS
+       ========================================================================== */
+    .screens-host {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-app);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(28px);
+      transition: opacity var(--dur-screen) var(--ease-out), transform var(--dur-screen) var(--ease-out);
+      visibility: hidden;
+    }
+
+    .screen.is-active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(0);
+      visibility: visible;
+      z-index: 5;
+    }
+
+    .screen.exit-left {
+      opacity: 0;
+      transform: translateX(-24px);
+    }
+
+    .screen.exit-right {
+      opacity: 0;
+      transform: translateX(28px);
+    }
+
+    .screen-scroll {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 12px 18px 28px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-subtle) transparent;
+    }
+
+    .screen-scroll.has-fab {
+      padding-bottom: 92px;
+    }
+
+    /* ==========================================================================
+       5. SHARED UI COMPONENTS (WCAG AA + >= 44px TOUCH TARGETS)
+       ========================================================================== */
+    button, input, select {
+      font-family: inherit;
+    }
+
+    .phone-viewport button:focus-visible,
+    .phone-viewport input:focus-visible,
+    .phone-viewport [tabindex]:focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    /* Screen Top Header */
+    .app-header {
+      flex-shrink: 0;
+      padding: 6px 14px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg-app);
+      border-bottom: 1px solid var(--border-subtle);
+      z-index: 10;
+    }
+
+    .app-header.no-border {
+      border-bottom: none;
+      padding-bottom: 6px;
+    }
+
+    .header-title-group {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .header-title {
+      margin: 0;
+      font-size: var(--fs-xl);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .header-subtitle {
+      margin: 2px 0 0;
+      font-size: var(--fs-sm);
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .btn-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-height: 44px;
+      min-width: 44px;
+      padding: 6px 12px 6px 6px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--accent);
+      font-size: var(--fs-base);
+      font-weight: 700;
+      cursor: pointer;
+      transition: background var(--dur-fast);
+      flex-shrink: 0;
+    }
+
+    .btn-back:hover {
+      background: var(--bg-elevated);
+    }
+
+    .header-spacer {
+      width: 44px;
+      flex-shrink: 0;
+    }
+
+    /* Primary & Secondary Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      min-width: 44px;
+      padding: 12px 18px;
+      border-radius: 14px;
+      border: 1px solid transparent;
+      font-size: var(--fs-base);
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: background var(--dur-fast), transform var(--dur-fast), border-color var(--dur-fast), box-shadow var(--dur-fast);
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-full {
+      width: 100%;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--on-accent);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-elevated);
+    }
+
+    .btn-success {
+      background: var(--success-bg);
+      color: var(--success-text);
+      border-color: var(--success-border);
+    }
+
+    /* Cards */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: var(--shadow-card);
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: var(--fs-xs);
+      font-weight: 700;
+      line-height: 1.3;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .badge-high {
+      background: var(--danger-bg);
+      color: var(--danger-text);
+      border-color: var(--danger-border);
+    }
+
+    .badge-medium {
+      background: var(--warning-bg);
+      color: var(--warning-text);
+      border-color: var(--warning-border);
+    }
+
+    .badge-low {
+      background: var(--success-bg);
+      color: var(--success-text);
+      border-color: var(--success-border);
+    }
+
+    .badge-cat {
+      background: var(--accent-soft);
+      color: var(--accent-soft-text);
+    }
+
+    .badge-neutral {
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      border-color: var(--border-subtle);
+    }
+
+    /* Bottom Navigation Bar */
+    .bottom-nav {
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 8px 12px 6px;
+      background: var(--nav-bg);
+      border-top: 1px solid var(--border-subtle);
+      z-index: 15;
+    }
+
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      min-height: 52px;
+      min-width: 44px;
+      padding: 4px 6px;
+      border: none;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: color var(--dur-fast), background var(--dur-fast);
+    }
+
+    .phone-viewport[data-text-size="large"] .nav-item {
+      font-size: 13px;
+    }
+
+    .nav-item:hover {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+
+    .nav-item.is-active {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .nav-item.is-active span {
+      color: var(--accent-soft-text);
+    }
+
+    /* Floating Action Button */
+    .fab {
+      position: absolute;
+      right: 18px;
+      bottom: 78px;
+      width: 58px;
+      height: 58px;
+      border-radius: 18px;
+      border: none;
+      background: var(--accent);
+      color: var(--on-accent);
+      box-shadow: var(--shadow-fab);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 16;
+      transition: transform var(--dur-fast), background var(--dur-fast);
+    }
+
+    .fab:hover {
+      background: var(--accent-hover);
+      transform: translateY(-2px);
+    }
+
+    .fab:active {
+      transform: scale(0.95);
+    }
+
+    /* Toast Notification inside Phone */
+    .phone-toast {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 84px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: var(--bg-surface);
+      border: 2px solid var(--accent);
+      color: var(--text-primary);
+      font-size: var(--fs-sm);
+      font-weight: 700;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 30;
+      opacity: 0;
+      transform: translateY(14px);
+      pointer-events: none;
+      transition: opacity 200ms ease, transform 200ms var(--ease-out);
+    }
+
+    .phone-toast.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ==========================================================================
+       6. SCREEN 1: ONBOARDING / WELCOME
+       ========================================================================== */
+    .onboarding-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px 22px 22px;
+      overflow-y: auto;
+    }
+
+    .brand-hero {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 16px;
+      margin-top: 8px;
+    }
+
+    .brand-logo {
+      width: 68px;
+      height: 68px;
+      border-radius: 20px;
+      background: var(--accent-soft);
+      border: 2px solid var(--accent);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: var(--fs-xs);
+      font-weight: 700;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-size: var(--fs-2xl);
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      color: var(--text-primary);
+    }
+
+    .hero-desc {
+      margin: 0;
+      font-size: var(--fs-base);
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .feature-list {
+      list-style: none;
+      margin: 20px 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .feature-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .feature-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--accent-soft);
+      color: var(--accent-soft-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .feature-title {
+      margin: 0 0 2px;
+      font-size: var(--fs-base);
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .feature-text {
+      margin: 0;
+      font-size: var(--fs-sm);
+      color: var(--text-muted);
+    }
+
+    .onboarding-footer {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-top: 8px;
+    }
+
+    .onboarding-note {
+      margin: 0;
+      text-align: center;
+      font-size: var(--fs-xs);
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       7. SCREEN 2: TODAY DASHBOARD
+       ========================================================================== */
+    .progress-card {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .ring-wrap {
+      position: relative;
+      width: 82px;
+      height: 82px;
+      flex-shrink: 0;
+    }
+
+    .ring-svg {
+      width: 82px;
+      height: 82px;
+      transform: rotate(-90deg);
+    }
+
+    .ring-track {
+      fill: none;
+      stroke: var(--ring-track);
+      stroke-width: 8;
+    }
+
+    .ring-fill {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 8;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 380ms var(--ease-out);
+    }
+
+    .ring-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: var(--fs-base);
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .progress-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .progress-heading {
+      margin: 0 0 4px;
+      font-size: var(--fs-lg);
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .progress-sub {
+      margin: 0 0 8px;
+      font-size: var(--fs-sm);
+      color: var(--text-secondary);
+    }
+
+    .progress-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* Filter Chips */
+    .chips-row {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 2px 2px 10px;
+      margin: 0 -2px 8px;
+      scrollbar-width: none;
+    }
+
+    .chips-row::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-size: var(--fs-sm);
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast);
+    }
+
+    .chip:hover {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+
+    .chip.is-active {
+      background: var(--accent);
+      color: var(--on-accent);
+      border-color: var(--accent);
+    }
+
+    .chip-count {
+      font-size: 12px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.22);
+    }
+
+    .chip.is-active .chip-count {
+      background: rgba(0, 0, 0, 0.18);
+    }
+
+    /* Task Cards List */
+    .section-label {
+      margin: 4px 0 10px;
+      font-size: var(--fs-xs);
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .task-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 10px 12px 10px 6px;
+      border-radius: 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card);
+      transition: border-color var(--dur-fast), background var(--dur-fast), transform var(--dur-fast);
+    }
+
+    .task-card.is-overdue {
+      border-left: 4px solid var(--danger-text);
+    }
+
+    .task-card.is-completed {
+      opacity: 0.82;
+    }
+
+    .task-card.is-highlight {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .task-check-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      border: none;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      color: var(--text-muted);
+    }
+
+    .task-check-box {
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      border: 2px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background var(--dur-fast), border-color var(--dur-fast);
+    }
+
+    .task-check-btn[aria-pressed="true"] .task-check-box {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on-accent);
+    }
+
+    .task-main-btn {
+      flex: 1;
+      min-width: 0;
+      min-height: 44px;
+      padding: 4px 2px;
+      border: none;
+      background: transparent;
+      text-align: left;
+      color: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .task-title {
+      font-size: var(--fs-base);
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.3;
+      word-break: break-word;
+    }
+
+    .task-card.is-completed .task-title {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .task-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: var(--fs-xs);
+      color: var(--text-muted);
+    }
+
+    .task-due-overdue {
+      color: var(--danger-text);
+      font-weight: 700;
+    }
+
+    .subtask-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-weight: 700;
+      font-size: var(--fs-xs);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 32px 16px;
+      border-radius: 16px;
+      background: var(--bg-surface);
+      border: 1px dashed var(--border-strong);
+      color: var(--text-secondary);
+    }
+
+    /* ==========================================================================
+       8. SCREEN 3: ADD TASK FORM
+       ========================================================================== */
+    .form-group {
+      margin-bottom: 18px;
+    }
+
+    .form-label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: var(--fs-sm);
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .text-input {
+      width: 100%;
+      min-height: 48px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 2px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: var(--fs-base);
+      transition: border-color var(--dur-fast);
+    }
+
+    .text-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .text-input:focus {
+      border-color: var(--accent);
+      outline: none;
+    }
+
+    .form-error {
+      margin: 6px 0 0;
+      font-size: var(--fs-sm);
+      font-weight: 700;
+      color: var(--danger-text);
+      min-height: 20px;
+    }
+
+    .option-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .choice-btn {
+      min-height: 46px;
+      padding: 8px 6px;
+      border-radius: 12px;
+      border: 2px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-size: var(--fs-sm);
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      transition: border-color var(--dur-fast), background var(--dur-fast), color var(--dur-fast);
+    }
+
+    .choice-btn.is-selected {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-soft-text);
+    }
+
+    .choice-btn[data-priority="high"].is-selected {
+      background: var(--danger-bg);
+      border-color: var(--danger-text);
+      color: var(--danger-text);
+    }
+
+    .choice-btn[data-priority="medium"].is-selected {
+      background: var(--warning-bg);
+      border-color: var(--warning-text);
+      color: var(--warning-text);
+    }
+
+    .choice-btn[data-priority="low"].is-selected {
+      background: var(--success-bg);
+      border-color: var(--success-text);
+      color: var(--success-text);
+    }
+
+    .date-presets {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    /* ==========================================================================
+       9. SCREEN 4: TASK DETAILS & GOAL COMPLETION
+       ========================================================================== */
+    .detail-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .detail-title {
+      margin: 0 0 12px;
+      font-size: var(--fs-xl);
+      font-weight: 800;
+      line-height: 1.25;
+      color: var(--text-primary);
+    }
+
+    .detail-due-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      margin-bottom: 16px;
+      font-size: var(--fs-sm);
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .detail-due-box.is-overdue {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+      color: var(--danger-text);
+    }
+
+    .goal-banner {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: var(--success-bg);
+      border: 2px solid var(--success-border);
+      color: var(--success-text);
+      margin-bottom: 16px;
+      animation: popIn 240ms var(--ease-out);
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .subtasks-card {
+      margin-bottom: 18px;
+    }
+
+    .subtasks-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .subtasks-title {
+      margin: 0;
+      font-size: var(--fs-base);
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .subtasks-stat {
+      font-size: var(--fs-sm);
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .progress-bar-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--accent);
+      transition: width 260ms var(--ease-out);
+    }
+
+    .subtask-row {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 8px;
+      border: none;
+      border-bottom: 1px solid var(--border-subtle);
+      background: transparent;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      font-size: var(--fs-base);
+      cursor: pointer;
+    }
+
+    .subtask-row:last-of-type {
+      border-bottom: none;
+    }
+
+    .subtask-row:hover {
+      background: var(--bg-elevated);
+      border-radius: 10px;
+    }
+
+    .subtask-row[aria-pressed="true"] .subtask-text {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .subtask-add-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .subtask-add-row .text-input {
+      min-height: 44px;
+      padding: 8px 12px;
+      font-size: var(--fs-sm);
+    }
+
+    .subtask-add-row .btn {
+      min-height: 44px;
+      padding: 8px 14px;
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================================
+       10. SCREEN 5: CATEGORIES & UPCOMING
+       ========================================================================== */
+    .category-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .cat-card {
+      min-height: 92px;
+      padding: 14px;
+      border-radius: 16px;
+      border: 2px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      transition: border-color var(--dur-fast), background var(--dur-fast), transform var(--dur-fast);
+    }
+
+    .cat-card:hover {
+      background: var(--bg-elevated);
+    }
+
+    .cat-card.is-selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .cat-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .cat-name {
+      font-size: var(--fs-base);
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .cat-card.is-selected .cat-name {
+      color: var(--accent-soft-text);
+    }
+
+    .cat-count {
+      font-size: var(--fs-lg);
+      font-weight: 900;
+      color: var(--accent);
+    }
+
+    .cat-sub {
+      font-size: var(--fs-xs);
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .cat-card.is-selected .cat-sub {
+      color: var(--accent-soft-text);
+    }
+
+    /* ==========================================================================
+       11. SCREEN 6: SETTINGS & LOCAL BACKUP
+       ========================================================================== */
+    .settings-group {
+      margin-bottom: 16px;
+    }
+
+    .settings-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .settings-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .settings-row:first-child {
+      padding-top: 0;
+    }
+
+    .settings-label-title {
+      font-size: var(--fs-base);
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .settings-label-desc {
+      font-size: var(--fs-xs);
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Accessible Toggle Switch (>= 44x44px hit target) */
+    .switch-btn {
+      position: relative;
+      min-width: 58px;
+      min-height: 44px;
+      padding: 6px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .switch-track {
+      width: 52px;
+      height: 30px;
+      border-radius: 999px;
+      background: var(--border-strong);
+      position: relative;
+      transition: background var(--dur-fast);
+    }
+
+    .switch-thumb {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+      transition: transform var(--dur-fast) var(--ease-out);
+    }
+
+    .switch-btn[aria-checked="true"] .switch-track {
+      background: var(--accent);
+    }
+
+    .switch-btn[aria-checked="true"] .switch-thumb {
+      transform: translateX(22px);
+    }
+
+    .storage-status-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      margin-bottom: 14px;
+    }
+
+    .storage-status-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: var(--fs-sm);
+      color: var(--text-secondary);
+      gap: 8px;
+    }
+
+    .backup-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .json-preview {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--bg-app);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+      max-height: 140px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* ==========================================================================
+       12. RESPONSIVE MOBILE VIEW & REDUCED MOTION
+       ========================================================================== */
+    @media (max-width: 480px) {
+      .prototype-topbar {
+        padding: 8px 12px;
+      }
+
+      .stage-main {
+        padding: 0 6px 12px;
+      }
+
+      .phone-frame {
+        width: 100%;
+        max-width: 398px;
+        height: calc(100dvh - 76px);
+        max-height: 844px;
+        padding: 6px;
+        border-radius: 30px;
+      }
+
+      .phone-frame::before,
+      .phone-frame::after {
+        display: none;
+      }
+
+      .phone-viewport {
+        width: 100%;
+        border-radius: 24px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Desktop Outer Top Bar -->
+  <header class="prototype-topbar" aria-label="Панель керування прототипом">
+    <div class="topbar-left">
+      <span class="topbar-badge">
+        <span class="topbar-dot" aria-hidden="true"></span>
+        TaskFlow UX-прототип
+      </span>
+      <span class="topbar-screen-name" id="topbar-screen-label" aria-live="polite">
+        <span class="topbar-screen-step">Екран 1/6:</span> Вітання
+      </span>
+    </div>
+    <button type="button" class="btn-reset-flow" id="btn-reset-flow">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+        <path d="M3 3v5h5" />
+      </svg>
+      Скинути сценарій
+    </button>
+  </header>
+
+  <!-- Centered Mobile Phone Prototype -->
+  <main class="stage-main">
+    <div class="phone-frame" role="region" aria-label="Мобільний прототип TaskFlow Mobile">
+      <div class="phone-viewport" id="phone-viewport" data-theme="dark" data-text-size="normal">
+        <!-- iOS/Android-style Status Bar -->
+        <div class="phone-status-bar" aria-hidden="true">
+          <span>9:41</span>
+          <div class="dynamic-island"></div>
+          <span class="status-icons">
+            <svg width="15" height="12" viewBox="0 0 16 12" fill="currentColor">
+              <rect x="0" y="7" width="3" height="5" rx="1"/>
+              <rect x="4.5" y="5" width="3" height="7" rx="1"/>
+              <rect x="9" y="2.5" width="3" height="9.5" rx="1"/>
+              <rect x="13" y="0" width="3" height="12" rx="1"/>
+            </svg>
+            <svg width="20" height="12" viewBox="0 0 24 12" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="1" y="1" width="18" height="10" rx="2.5"/>
+              <rect x="3.5" y="3.5" width="12" height="5" rx="1" fill="currentColor" stroke="none"/>
+              <path d="M21 4v4" stroke-linecap="round"/>
+            </svg>
+          </span>
+        </div>
+
+        <!-- 6 Interactive Screens Host -->
+        <div class="screens-host" id="screens-host">
+          <!-- ================= SCREEN 1: ONBOARDING ================= -->
+          <section class="screen is-active" id="screen-onboarding" data-screen="onboarding" aria-label="Екран вітання">
+            <div class="onboarding-wrap">
+              <div>
+                <div class="brand-hero">
+                  <div class="brand-logo" aria-hidden="true">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M9 11l3 3L22 4" />
+                      <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                    </svg>
+                  </div>
+                  <span class="brand-pill">Для студентів • Офлайн-планувальник</span>
+                  <h1 class="hero-title">TaskFlow Mobile</h1>
+                  <p class="hero-desc">
+                    Мінімалістичний планувальник дедлайнів і навчальних задач без зайвого шуму, реклами та обов'язкової реєстрації.
+                  </p>
+                </div>
+
+                <ul class="feature-list">
+                  <li class="feature-item">
+                    <div class="feature-icon" aria-hidden="true">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                      </svg>
+                    </div>
+                    <div>
+                      <p class="feature-title">Фокус на сьогодні</p>
+                      <p class="feature-text">Прозорий прогрес дня та підсвітка прострочених дедлайнів.</p>
+                    </div>
+                  </li>
+                  <li class="feature-item">
+                    <div class="feature-icon" aria-hidden="true">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>
+                      </svg>
+                    </div>
+                    <div>
+                      <p class="feature-title">Великі задачі по кроках</p>
+                      <p class="feature-text">Розбивайте лабораторні й курсові на короткі підзадачі.</p>
+                    </div>
+                  </li>
+                  <li class="feature-item">
+                    <div class="feature-icon" aria-hidden="true">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                      </svg>
+                    </div>
+                    <div>
+                      <p class="feature-title">100% локально</p>
+                      <p class="feature-text">Дані зберігаються на пристрої з резервною копією у JSON.</p>
+                    </div>
+                  </li>
+                </ul>
+              </div>
+
+              <div class="onboarding-footer">
+                <button type="button" class="btn btn-primary btn-full" id="btn-start-app">
+                  Почати роботу
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+                  </svg>
+                </button>
+                <p class="onboarding-note">Не потребує облікового запису • Працює без інтернету</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- ================= SCREEN 2: TODAY DASHBOARD ================= -->
+          <section class="screen" id="screen-dashboard" data-screen="dashboard" aria-label="Сьогодні">
+            <div class="app-header no-border">
+              <div class="header-title-group">
+                <h1 class="header-title">Сьогодні</h1>
+                <p class="header-subtitle">Вівторок, 15 грудня • Сесія</p>
+              </div>
+              <button type="button" class="btn-back" id="btn-dash-to-onboarding" aria-label="Повернутись до вітання">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="15 18 9 12 15 6"/>
+                </svg>
+                Назад
+              </button>
+            </div>
+
+            <div class="screen-scroll has-fab" id="dashboard-scroll">
+              <!-- Progress Ring Card -->
+              <div class="card progress-card" aria-label="Прогрес виконання задач">
+                <div class="ring-wrap">
+                  <svg class="ring-svg" viewBox="0 0 84 84" aria-hidden="true">
+                    <circle class="ring-track" cx="42" cy="42" r="34"/>
+                    <circle class="ring-fill" id="progress-ring-circle" cx="42" cy="42" r="34" stroke-dasharray="213.63" stroke-dashoffset="170.9"/>
+                  </svg>
+                  <span class="ring-label" id="progress-percent">20%</span>
+                </div>
+                <div class="progress-info">
+                  <h2 class="progress-heading">Прогрес дня</h2>
+                  <p class="progress-sub" id="progress-summary">Виконано 1 з 5 задач</p>
+                  <div class="progress-pills" id="progress-pills"></div>
+                </div>
+              </div>
+
+              <!-- Filter Chips -->
+              <div class="chips-row" role="tablist" aria-label="Фільтр задач" id="dashboard-filters">
+                <button type="button" class="chip is-active" role="tab" aria-selected="true" data-filter="all">Усі</button>
+                <button type="button" class="chip" role="tab" aria-selected="false" data-filter="Навчання">Навчання</button>
+                <button type="button" class="chip" role="tab" aria-selected="false" data-filter="Особисте">Особисте</button>
+                <button type="button" class="chip" role="tab" aria-selected="false" data-filter="overdue">Прострочені</button>
+              </div>
+
+              <p class="section-label" id="dashboard-list-label">Заплановані задачі</p>
+              <div class="task-list" id="dashboard-task-list"></div>
+            </div>
+
+            <!-- Floating Action Button "+" -->
+            <button type="button" class="fab" id="btn-fab-add" aria-label="Додати нову задачу">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+            </button>
+
+            <!-- Bottom Navigation -->
+            <nav class="bottom-nav" aria-label="Основна навігація">
+              <button type="button" class="nav-item is-active" data-nav="dashboard" aria-current="page">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+                </svg>
+                <span>Сьогодні</span>
+              </button>
+              <button type="button" class="nav-item" data-nav="categories">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>
+                </svg>
+                <span>Категорії</span>
+              </button>
+              <button type="button" class="nav-item" data-nav="settings">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                </svg>
+                <span>Налаштування</span>
+              </button>
+            </nav>
+          </section>
+
+          <!-- ================= SCREEN 3: ADD TASK ================= -->
+          <section class="screen" id="screen-add" data-screen="add" aria-label="Нова задача">
+            <div class="app-header">
+              <button type="button" class="btn-back" data-back="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="15 18 9 12 15 6"/>
+                </svg>
+                Назад
+              </button>
+              <h1 class="header-title" style="text-align:center;">Нова задача</h1>
+              <div class="header-spacer" aria-hidden="true"></div>
+            </div>
+
+            <div class="screen-scroll">
+              <form id="add-task-form" novalidate>
+                <div class="form-group">
+                  <label class="form-label" for="input-task-title">Назва задачі</label>
+                  <input
+                    type="text"
+                    id="input-task-title"
+                    class="text-input"
+                    placeholder="Напр.: Здати практичну з баз даних"
+                    maxlength="120"
+                    autocomplete="off"
+                    required
+                  />
+                  <p class="form-error" id="add-form-error" role="alert"></p>
+                </div>
+
+                <div class="form-group">
+                  <span class="form-label" id="label-priority">Пріоритет</span>
+                  <div class="option-grid-3" role="group" aria-labelledby="label-priority" id="priority-selector">
+                    <button type="button" class="choice-btn" data-priority="low" aria-pressed="false">Низький</button>
+                    <button type="button" class="choice-btn is-selected" data-priority="medium" aria-pressed="true">Середній</button>
+                    <button type="button" class="choice-btn" data-priority="high" aria-pressed="false">Високий</button>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="input-task-date">Дедлайн</label>
+                  <div class="date-presets" id="date-presets">
+                    <button type="button" class="choice-btn is-selected" data-date-preset="today">Сьогодні</button>
+                    <button type="button" class="choice-btn" data-date-preset="tomorrow">Завтра</button>
+                    <button type="button" class="choice-btn" data-date-preset="week">+3 дні</button>
+                  </div>
+                  <input type="date" id="input-task-date" class="text-input" value="2026-12-15" />
+                </div>
+
+                <div class="form-group">
+                  <span class="form-label" id="label-category">Категорія</span>
+                  <div class="option-grid-3" role="group" aria-labelledby="label-category" id="category-selector">
+                    <button type="button" class="choice-btn is-selected" data-cat="Навчання" aria-pressed="true">Навчання</button>
+                    <button type="button" class="choice-btn" data-cat="Робота" aria-pressed="false">Робота</button>
+                    <button type="button" class="choice-btn" data-cat="Особисте" aria-pressed="false">Особисте</button>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="input-first-subtask">Перша підзадача (необов'язково)</label>
+                  <input
+                    type="text"
+                    id="input-first-subtask"
+                    class="text-input"
+                    placeholder="Напр.: Перевірити вимоги методички"
+                    maxlength="100"
+                    autocomplete="off"
+                  />
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-full" id="btn-save-task">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12"/>
+                  </svg>
+                  Зберегти задачу
+                </button>
+              </form>
+            </div>
+          </section>
+
+          <!-- ================= SCREEN 4: TASK DETAILS ================= -->
+          <section class="screen" id="screen-details" data-screen="details" aria-label="Деталі задачі">
+            <div class="app-header">
+              <button type="button" class="btn-back" data-back="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="15 18 9 12 15 6"/>
+                </svg>
+                Назад
+              </button>
+              <h1 class="header-title" style="text-align:center;">Деталі задачі</h1>
+              <div class="header-spacer" aria-hidden="true"></div>
+            </div>
+
+            <div class="screen-scroll" id="details-content"></div>
+          </section>
+
+          <!-- ================= SCREEN 5: CATEGORIES & UPCOMING ================= -->
+          <section class="screen" id="screen-categories" data-screen="categories" aria-label="Категорії та дедлайни">
+            <div class="app-header">
+              <button type="button" class="btn-back" data-back="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="15 18 9 12 15 6"/>
+                </svg>
+                Назад
+              </button>
+              <h1 class="header-title" style="text-align:center;font-size:var(--fs-lg);">Категорії та дедлайни</h1>
+              <div class="header-spacer" aria-hidden="true"></div>
+            </div>
+
+            <div class="screen-scroll has-fab">
+              <p class="section-label">Оберіть тег для фільтрації</p>
+              <div class="category-grid" id="category-cards-grid"></div>
+
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+                <p class="section-label" style="margin:0;" id="categories-list-label">Найближчі дедлайни</p>
+                <button type="button" class="chip" id="btn-cat-clear" style="min-height:44px;padding:6px 12px;display:none;">Показати всі</button>
+              </div>
+              <div class="task-list" id="categories-task-list"></div>
+            </div>
+
+            <!-- FAB on Categories too -->
+            <button type="button" class="fab" id="btn-fab-add-cat" aria-label="Додати нову задачу">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+            </button>
+
+            <nav class="bottom-nav" aria-label="Основна навігація">
+              <button type="button" class="nav-item" data-nav="dashboard">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+                </svg>
+                <span>Сьогодні</span>
+              </button>
+              <button type="button" class="nav-item is-active" data-nav="categories" aria-current="page">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>
+                </svg>
+                <span>Категорії</span>
+              </button>
+              <button type="button" class="nav-item" data-nav="settings">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                </svg>
+                <span>Налаштування</span>
+              </button>
+            </nav>
+          </section>
+
+          <!-- ================= SCREEN 6: SETTINGS & LOCAL BACKUP ================= -->
+          <section class="screen" id="screen-settings" data-screen="settings" aria-label="Налаштування">
+            <div class="app-header">
+              <button type="button" class="btn-back" data-back="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="15 18 9 12 15 6"/>
+                </svg>
+                Назад
+              </button>
+              <h1 class="header-title" style="text-align:center;">Налаштування</h1>
+              <div class="header-spacer" aria-hidden="true"></div>
+            </div>
+
+            <div class="screen-scroll">
+              <p class="section-label">Оформлення та доступність</p>
+              <div class="card settings-group">
+                <div class="settings-row">
+                  <div>
+                    <div class="settings-label-title" id="label-theme-toggle">Темна тема</div>
+                    <div class="settings-label-desc" id="desc-theme-toggle">Активна висококонтрастна темна тема (WCAG AA)</div>
+                  </div>
+                  <button
+                    type="button"
+                    class="switch-btn"
+                    id="toggle-theme"
+                    role="switch"
+                    aria-checked="true"
+                    aria-labelledby="label-theme-toggle"
+                  >
+                    <span class="switch-track"><span class="switch-thumb"></span></span>
+                  </button>
+                </div>
+
+                <div class="settings-row">
+                  <div>
+                    <div class="settings-label-title" id="label-text-toggle">Збільшений шрифт</div>
+                    <div class="settings-label-desc" id="desc-text-toggle">Стандартний розмір: 16px (увімкніть для 19px)</div>
+                  </div>
+                  <button
+                    type="button"
+                    class="switch-btn"
+                    id="toggle-text-size"
+                    role="switch"
+                    aria-checked="false"
+                    aria-labelledby="label-text-toggle"
+                  >
+                    <span class="switch-track"><span class="switch-thumb"></span></span>
+                  </button>
+                </div>
+              </div>
+
+              <p class="section-label">Локальне сховище (Local-First)</p>
+              <div class="card settings-group">
+                <div class="storage-status-box">
+                  <div class="storage-status-line">
+                    <span>Статус бази (SQLite / Room)</span>
+                    <span class="badge badge-low">Активно офлайн</span>
+                  </div>
+                  <div class="storage-status-line">
+                    <span>Збережено задач локально</span>
+                    <strong id="storage-task-count">5 задач (~1.4 КБ)</strong>
+                  </div>
+                  <div class="storage-status-line">
+                    <span>Остання резервна копія</span>
+                    <strong id="storage-backup-time">Сьогодні, 09:15</strong>
+                  </div>
+                  <div class="storage-status-line">
+                    <span>Синхронізація та акаунт</span>
+                    <strong>Не потрібні (приватно)</strong>
+                  </div>
+                </div>
+
+                <div class="backup-actions">
+                  <button type="button" class="btn btn-primary" id="btn-export-json">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                    Експорт JSON
+                  </button>
+                  <button type="button" class="btn btn-secondary" id="btn-import-json">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                    Імпорт JSON
+                  </button>
+                </div>
+
+                <pre class="json-preview" id="json-preview" hidden aria-live="polite"></pre>
+              </div>
+            </div>
+
+            <nav class="bottom-nav" aria-label="Основна навігація">
+              <button type="button" class="nav-item" data-nav="dashboard">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+                </svg>
+                <span>Сьогодні</span>
+              </button>
+              <button type="button" class="nav-item" data-nav="categories">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>
+                </svg>
+                <span>Категорії</span>
+              </button>
+              <button type="button" class="nav-item is-active" data-nav="settings" aria-current="page">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                </svg>
+                <span>Налаштування</span>
+              </button>
+            </nav>
+          </section>
+        </div>
+
+        <!-- In-Phone Toast Feedback -->
+        <div class="phone-toast" id="phone-toast" role="status" aria-live="polite"></div>
+
+        <!-- Bottom Home Bar -->
+        <div class="phone-home-indicator" aria-hidden="true"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ======================================================================
+         1. PROTOTYPE METADATA & INITIAL STATE
+         ====================================================================== */
+      const SCREEN_META = {
+        onboarding: { step: '1/6', name: 'Вітання' },
+        dashboard:  { step: '2/6', name: 'Сьогодні' },
+        add:        { step: '3/6', name: 'Нова задача' },
+        details:    { step: '4/6', name: 'Деталі задачі' },
+        categories: { step: '5/6', name: 'Категорії та дедлайни' },
+        settings:   { step: '6/6', name: 'Налаштування' }
+      };
+
+      const PRIORITY_LABEL = {
+        high: 'Високий',
+        medium: 'Середній',
+        low: 'Низький'
+      };
+
+      function createInitialTasks() {
+        return [
+          {
+            id: 't1',
+            title: 'Здати лабораторну №4 з алгоритмів',
+            category: 'Навчання',
+            priority: 'high',
+            dueDate: '2026-12-14',
+            dueLabel: 'Вчора, 23:59',
+            overdue: true,
+            completed: false,
+            subtasks: [
+              { id: 's1', text: 'Реалізувати обхід графа в ширину (BFS)', done: true },
+              { id: 's2', text: 'Оформити звіт із графіками у PDF', done: false },
+              { id: 's3', text: 'Завантажити архів на Moodle', done: false }
+            ]
+          },
+          {
+            id: 't2',
+            title: 'Підготувати презентацію з UX-дизайну',
+            category: 'Навчання',
+            priority: 'high',
+            dueDate: '2026-12-15',
+            dueLabel: 'Сьогодні, 18:00',
+            overdue: false,
+            completed: false,
+            subtasks: [
+              { id: 's4', text: 'Описати проблему та цільову аудиторію', done: true },
+              { id: 's5', text: 'Зібрати клікабельний прототип (6 екранів)', done: true },
+              { id: 's6', text: 'Перевірити контрастність WCAG AA', done: false },
+              { id: 's7', text: 'Провести 5-хвилинну репетицію захисту', done: false }
+            ]
+          },
+          {
+            id: 't3',
+            title: 'Оновити портфоліо для стажування',
+            category: 'Робота',
+            priority: 'medium',
+            dueDate: '2026-12-16',
+            dueLabel: 'Завтра, 14:00',
+            overdue: false,
+            completed: false,
+            subtasks: [
+              { id: 's8', text: 'Додати опис навчального мобільного проєкту', done: true },
+              { id: 's9', text: 'Перевірити посилання на репозиторій', done: false }
+            ]
+          },
+          {
+            id: 't4',
+            title: 'Поповнити студентський проїзний',
+            category: 'Особисте',
+            priority: 'low',
+            dueDate: '2026-12-15',
+            dueLabel: 'Сьогодні, 20:00',
+            overdue: false,
+            completed: false,
+            subtasks: []
+          },
+          {
+            id: 't5',
+            title: 'Узгодити тему курсової з керівником',
+            category: 'Навчання',
+            priority: 'medium',
+            dueDate: '2026-12-15',
+            dueLabel: 'Сьогодні, 11:00',
+            overdue: false,
+            completed: true,
+            subtasks: [
+              { id: 's10', text: 'Підготувати 3 варіанти тем', done: true },
+              { id: 's11', text: 'Надіслати лист на кафедру', done: true }
+            ]
+          }
+        ];
+      }
+
+      function createInitialState() {
+        return {
+          screen: 'onboarding',
+          history: [],
+          theme: 'dark',
+          largeText: false,
+          dashboardFilter: 'all',
+          categoryFilter: 'all',
+          selectedTaskId: null,
+          highlightTaskId: null,
+          lastBackupAt: 'Сьогодні, 09:15',
+          lastExportedJson: null,
+          tasks: createInitialTasks()
+        };
+      }
+
+      let state = createInitialState();
+      let toastTimer = null;
+
+      /* ======================================================================
+         2. DOM REFERENCES
+         ====================================================================== */
+      const elViewport = document.getElementById('phone-viewport');
+      const elTopbarLabel = document.getElementById('topbar-screen-label');
+      const elToast = document.getElementById('phone-toast');
+      const elProgressCircle = document.getElementById('progress-ring-circle');
+      const elProgressPercent = document.getElementById('progress-percent');
+      const elProgressSummary = document.getElementById('progress-summary');
+      const elProgressPills = document.getElementById('progress-pills');
+      const elDashboardFilters = document.getElementById('dashboard-filters');
+      const elDashboardListLabel = document.getElementById('dashboard-list-label');
+      const elDashboardTaskList = document.getElementById('dashboard-task-list');
+      const elDetailsContent = document.getElementById('details-content');
+      const elCategoryGrid = document.getElementById('category-cards-grid');
+      const elCategoriesListLabel = document.getElementById('categories-list-label');
+      const elCategoriesTaskList = document.getElementById('categories-task-list');
+      const elBtnCatClear = document.getElementById('btn-cat-clear');
+
+      // Add Task Form refs
+      const elAddForm = document.getElementById('add-task-form');
+      const elInputTitle = document.getElementById('input-task-title');
+      const elAddError = document.getElementById('add-form-error');
+      const elPrioritySelector = document.getElementById('priority-selector');
+      const elDatePresets = document.getElementById('date-presets');
+      const elInputDate = document.getElementById('input-task-date');
+      const elCategorySelector = document.getElementById('category-selector');
+      const elInputSubtask = document.getElementById('input-first-subtask');
+
+      // Settings refs
+      const elToggleTheme = document.getElementById('toggle-theme');
+      const elDescTheme = document.getElementById('desc-theme-toggle');
+      const elToggleText = document.getElementById('toggle-text-size');
+      const elDescText = document.getElementById('desc-text-toggle');
+      const elStorageCount = document.getElementById('storage-task-count');
+      const elStorageBackupTime = document.getElementById('storage-backup-time');
+      const elJsonPreview = document.getElementById('json-preview');
+
+      let formDraft = {
+        priority: 'medium',
+        category: 'Навчання',
+        dueDate: '2026-12-15'
+      };
+
+      /* ======================================================================
+         3. HELPERS
+         ====================================================================== */
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function showToast(message) {
+        elToast.innerHTML =
+          '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--accent);flex-shrink:0;"><polyline points="20 6 9 17 4 12"/></svg>' +
+          '<span>' + escapeHtml(message) + '</span>';
+        elToast.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          elToast.classList.remove('is-visible');
+        }, 2800);
+      }
+
+      function formatDueLabel(isoDate) {
+        if (isoDate === '2026-12-15') return 'Сьогодні, 19:00';
+        if (isoDate === '2026-12-16') return 'Завтра, 18:00';
+        if (isoDate === '2026-12-14') return 'Вчора, 23:59';
+        const parts = isoDate.split('-');
+        if (parts.length === 3) {
+          const months = ['січ', 'лют', 'бер', 'кві', 'тра', 'чер', 'лип', 'сер', 'вер', 'жов', 'лис', 'гру'];
+          const m = months[parseInt(parts[1], 10) - 1] || parts[1];
+          return parseInt(parts[2], 10) + ' ' + m + ', 18:00';
+        }
+        return isoDate;
+      }
+
+      function pluralTasks(count) {
+        const mod10 = count % 10;
+        const mod100 = count % 100;
+        if (mod10 === 1 && mod100 !== 11) return count + ' задача';
+        if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return count + ' задачі';
+        return count + ' задач';
+      }
+
+      /* ======================================================================
+         4. NAVIGATION ENGINE (WITH BACK STACK & TRANSITIONS)
+         ====================================================================== */
+      function navigateTo(nextScreen, options) {
+        const opts = options || {};
+        const prevScreen = state.screen;
+        if (prevScreen === nextScreen) {
+          renderAll();
+          return;
+        }
+
+        if (!opts.isBack && !opts.replaceHistory) {
+          state.history.push(prevScreen);
+        }
+
+        const prevEl = document.getElementById('screen-' + prevScreen);
+        const nextEl = document.getElementById('screen-' + nextScreen);
+
+        if (prevEl) {
+          prevEl.classList.remove('is-active', 'exit-left', 'exit-right');
+          prevEl.classList.add(opts.isBack ? 'exit-right' : 'exit-left');
+        }
+
+        state.screen = nextScreen;
+        renderAll();
+
+        if (nextEl) {
+          nextEl.classList.remove('exit-left', 'exit-right');
+          nextEl.classList.add('is-active');
+          const scrollArea = nextEl.querySelector('.screen-scroll');
+          if (scrollArea && !opts.preserveScroll) {
+            scrollArea.scrollTop = 0;
+          }
+        }
+
+        updateTopbar();
+      }
+
+      function goBack() {
+        if (state.history.length > 0) {
+          const prev = state.history.pop();
+          navigateTo(prev, { isBack: true });
+        } else {
+          const fallback = state.screen === 'dashboard' ? 'onboarding' : 'dashboard';
+          navigateTo(fallback, { isBack: true });
+        }
+      }
+
+      function updateTopbar() {
+        const meta = SCREEN_META[state.screen] || SCREEN_META.onboarding;
+        elTopbarLabel.innerHTML =
+          '<span class="topbar-screen-step">Екран ' + meta.step + ':</span> ' + escapeHtml(meta.name);
+      }
+
+      /* ======================================================================
+         5. RENDER FUNCTIONS
+         ====================================================================== */
+      function renderTaskCardHtml(task) {
+        const totalSubs = task.subtasks.length;
+        const doneSubs = task.subtasks.filter(function (s) { return s.done; }).length;
+        const isOverdueActive = task.overdue && !task.completed;
+        const isHighlighted = state.highlightTaskId === task.id;
+        const cardClasses = [
+          'task-card',
+          isOverdueActive ? 'is-overdue' : '',
+          task.completed ? 'is-completed' : '',
+          isHighlighted ? 'is-highlight' : ''
+        ].filter(Boolean).join(' ');
+
+        const checkSvg = task.completed
+          ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>'
+          : '';
+
+        const subtaskBadge = totalSubs > 0
+          ? '<span class="subtask-pill" aria-label="Підзадачі: ' + doneSubs + ' з ' + totalSubs + '">' +
+              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>' +
+              doneSubs + '/' + totalSubs +
+            '</span>'
+          : '';
+
+        const dueHtml = isOverdueActive
+          ? '<span class="task-due-overdue">Прострочено • ' + escapeHtml(task.dueLabel) + '</span>'
+          : '<span>' + escapeHtml(task.dueLabel) + '</span>';
+
+        return (
+          '<article class="' + cardClasses + '">' +
+            '<button type="button" class="task-check-btn" data-toggle-task="' + task.id + '" aria-pressed="' + (task.completed ? 'true' : 'false') + '" aria-label="' + (task.completed ? 'Повернути в роботу: ' : 'Позначити виконаною: ') + escapeHtml(task.title) + '">' +
+              '<span class="task-check-box">' + checkSvg + '</span>' +
+            '</button>' +
+            '<button type="button" class="task-main-btn" data-open-task="' + task.id + '">' +
+              '<span class="task-title">' + escapeHtml(task.title) + '</span>' +
+              '<span class="task-meta">' +
+                '<span class="badge badge-' + task.priority + '">' + PRIORITY_LABEL[task.priority] + '</span>' +
+                '<span class="badge badge-cat">' + escapeHtml(task.category) + '</span>' +
+                subtaskBadge +
+                dueHtml +
+              '</span>' +
+            '</button>' +
+          '</article>'
+        );
+      }
+
+      function renderDashboard() {
+        const total = state.tasks.length;
+        const completed = state.tasks.filter(function (t) { return t.completed; }).length;
+        const overdueCount = state.tasks.filter(function (t) { return t.overdue && !t.completed; }).length;
+        const pct = total === 0 ? 0 : Math.round((completed / total) * 100);
+        const circumference = 2 * Math.PI * 34; // 213.63
+        const offset = circumference - (pct / 100) * circumference;
+
+        elProgressCircle.style.strokeDashoffset = offset.toFixed(2);
+        elProgressPercent.textContent = pct + '%';
+        elProgressSummary.textContent = 'Виконано ' + completed + ' з ' + pluralTasks(total);
+
+        elProgressPills.innerHTML =
+          (overdueCount > 0
+            ? '<span class="badge badge-high">Прострочені: ' + overdueCount + '</span>'
+            : '<span class="badge badge-low">Без прострочень</span>') +
+          '<span class="badge badge-neutral">Активні: ' + (total - completed) + '</span>';
+
+        // Update filter chip counts & active state
+        const counts = {
+          all: total,
+          'Навчання': state.tasks.filter(function (t) { return t.category === 'Навчання'; }).length,
+          'Особисте': state.tasks.filter(function (t) { return t.category === 'Особисте'; }).length,
+          overdue: overdueCount
+        };
+
+        const chipLabels = {
+          all: 'Усі',
+          'Навчання': 'Навчання',
+          'Особисте': 'Особисте',
+          overdue: 'Прострочені'
+        };
+
+        elDashboardFilters.querySelectorAll('.chip').forEach(function (chip) {
+          const key = chip.getAttribute('data-filter');
+          const active = state.dashboardFilter === key;
+          chip.classList.toggle('is-active', active);
+          chip.setAttribute('aria-selected', active ? 'true' : 'false');
+          chip.innerHTML = chipLabels[key] + ' <span class="chip-count">' + counts[key] + '</span>';
+        });
+
+        // Filtered list
+        const filtered = state.tasks.filter(function (t) {
+          if (state.dashboardFilter === 'all') return true;
+          if (state.dashboardFilter === 'overdue') return t.overdue && !t.completed;
+          return t.category === state.dashboardFilter;
+        });
+
+        const labelMap = {
+          all: 'Усі задачі (' + filtered.length + ')',
+          'Навчання': 'Категорія «Навчання» (' + filtered.length + ')',
+          'Особисте': 'Категорія «Особисте» (' + filtered.length + ')',
+          overdue: 'Прострочені дедлайни (' + filtered.length + ')'
+        };
+        elDashboardListLabel.textContent = labelMap[state.dashboardFilter] || 'Задачі';
+
+        if (filtered.length === 0) {
+          elDashboardTaskList.innerHTML =
+            '<div class="empty-state">' +
+              '<strong>У цьому фільтрі порожньо</strong>' +
+              '<p style="margin:6px 0 0;font-size:var(--fs-sm);color:var(--text-muted);">Натисніть «+», щоб додати нову задачу, або оберіть інший фільтр.</p>' +
+            '</div>';
+        } else {
+          elDashboardTaskList.innerHTML = filtered.map(renderTaskCardHtml).join('');
+        }
+      }
+
+      function renderDetails() {
+        const task = state.tasks.find(function (t) { return t.id === state.selectedTaskId; }) || state.tasks[0];
+        if (!task) {
+          elDetailsContent.innerHTML = '<div class="empty-state">Задачу не знайдено.</div>';
+          return;
+        }
+        state.selectedTaskId = task.id;
+
+        const totalSubs = task.subtasks.length;
+        const doneSubs = task.subtasks.filter(function (s) { return s.done; }).length;
+        const subPct = totalSubs === 0 ? (task.completed ? 100 : 0) : Math.round((doneSubs / totalSubs) * 100);
+        const isOverdueActive = task.overdue && !task.completed;
+
+        const goalBannerHtml = task.completed
+          ? '<div class="goal-banner" role="status">' +
+              '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>' +
+              '<div>' +
+                '<div style="font-weight:800;">Ціль досягнуто!</div>' +
+                '<div style="font-size:var(--fs-sm);">Задачу позначено як виконану. Прогрес дня оновлено.</div>' +
+              '</div>' +
+            '</div>'
+          : '';
+
+        const subtasksListHtml = totalSubs === 0
+          ? '<p style="margin:0 0 6px;font-size:var(--fs-sm);color:var(--text-muted);">Підзадач ще немає. Додайте перший крок нижче.</p>'
+          : task.subtasks.map(function (sub) {
+              const checkIcon = sub.done
+                ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>'
+                : '';
+              return (
+                '<button type="button" class="subtask-row" data-toggle-subtask="' + sub.id + '" aria-pressed="' + (sub.done ? 'true' : 'false') + '">' +
+                  '<span class="task-check-box" style="' + (sub.done ? 'background:var(--accent);border-color:var(--accent);color:var(--on-accent);' : '') + 'flex-shrink:0;">' + checkIcon + '</span>' +
+                  '<span class="subtask-text">' + escapeHtml(sub.text) + '</span>' +
+                '</button>'
+              );
+            }).join('');
+
+        const actionBtnHtml = task.completed
+          ? '<button type="button" class="btn btn-secondary btn-full" id="btn-complete-goal">' +
+              'Повернути задачу в роботу' +
+            '</button>'
+          : '<button type="button" class="btn btn-primary btn-full" id="btn-complete-goal">' +
+              '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' +
+              'Позначити виконаною' +
+            '</button>';
+
+        elDetailsContent.innerHTML =
+          goalBannerHtml +
+          '<div class="detail-badges">' +
+            '<span class="badge badge-' + task.priority + '">Пріоритет: ' + PRIORITY_LABEL[task.priority] + '</span>' +
+            '<span class="badge badge-cat">' + escapeHtml(task.category) + '</span>' +
+            (task.completed ? '<span class="badge badge-low">Виконано</span>' : '') +
+          '</div>' +
+          '<h2 class="detail-title">' + escapeHtml(task.title) + '</h2>' +
+          '<div class="detail-due-box ' + (isOverdueActive ? 'is-overdue' : '') + '">' +
+            '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' +
+            '<span>' + (isOverdueActive ? 'Прострочено: ' : 'Дедлайн: ') + escapeHtml(task.dueLabel) + '</span>' +
+          '</div>' +
+          '<div class="card subtasks-card">' +
+            '<div class="subtasks-header">' +
+              '<h3 class="subtasks-title">Чек-лист підзадач</h3>' +
+              '<span class="subtasks-stat">' + (totalSubs > 0 ? (doneSubs + ' з ' + totalSubs + ' (' + subPct + '%)') : (subPct + '%')) + '</span>' +
+            '</div>' +
+            '<div class="progress-bar-track" role="progressbar" aria-valuenow="' + subPct + '" aria-valuemin="0" aria-valuemax="100">' +
+              '<div class="progress-bar-fill" style="width:' + subPct + '%;"></div>' +
+            '</div>' +
+            '<div id="subtasks-list">' + subtasksListHtml + '</div>' +
+            '<form class="subtask-add-row" id="inline-subtask-form">' +
+              '<input type="text" id="inline-subtask-input" class="text-input" placeholder="Додати підзадачу..." maxlength="90" aria-label="Нова підзадача" />' +
+              '<button type="submit" class="btn btn-secondary">Додати</button>' +
+            '</form>' +
+          '</div>' +
+          '<div style="display:flex;flex-direction:column;gap:10px;">' +
+            actionBtnHtml +
+            (task.completed
+              ? '<button type="button" class="btn btn-success btn-full" id="btn-back-to-dash">Повернутись до «Сьогодні»</button>'
+              : '') +
+          '</div>';
+      }
+
+      function renderCategories() {
+        const categories = [
+          { key: 'Навчання', label: 'Навчання', desc: 'Лаби, курсові, іспити' },
+          { key: 'Робота', label: 'Робота', desc: 'Стажування та проєкти' },
+          { key: 'Особисте', label: 'Особисте', desc: 'Побут і справи' },
+          { key: 'all', label: 'Усі теги', desc: 'Загальний огляд' }
+        ];
+
+        elCategoryGrid.innerHTML = categories.map(function (cat) {
+          const items = cat.key === 'all'
+            ? state.tasks
+            : state.tasks.filter(function (t) { return t.category === cat.key; });
+          const activeCount = items.filter(function (t) { return !t.completed; }).length;
+          const selected = state.categoryFilter === cat.key;
+
+          return (
+            '<button type="button" class="cat-card ' + (selected ? 'is-selected' : '') + '" data-cat-filter="' + cat.key + '" aria-pressed="' + (selected ? 'true' : 'false') + '">' +
+              '<div class="cat-card-top">' +
+                '<span class="cat-name">' + escapeHtml(cat.label) + '</span>' +
+                '<span class="cat-count">' + items.length + '</span>' +
+              '</div>' +
+              '<span class="cat-sub">Активних: ' + activeCount + ' • ' + escapeHtml(cat.desc) + '</span>' +
+            '</button>'
+          );
+        }).join('');
+
+        const filtered = state.categoryFilter === 'all'
+          ? state.tasks.slice()
+          : state.tasks.filter(function (t) { return t.category === state.categoryFilter; });
+
+        // Sort: incomplete overdue first, then incomplete by dueDate, then completed
+        filtered.sort(function (a, b) {
+          if (a.completed !== b.completed) return a.completed ? 1 : -1;
+          if (a.overdue !== b.overdue) return a.overdue ? -1 : 1;
+          return a.dueDate.localeCompare(b.dueDate);
+        });
+
+        elCategoriesListLabel.textContent = state.categoryFilter === 'all'
+          ? 'Найближчі дедлайни (' + filtered.length + ')'
+          : 'Тег «' + state.categoryFilter + '» (' + filtered.length + ')';
+
+        elBtnCatClear.style.display = state.categoryFilter === 'all' ? 'none' : 'inline-flex';
+
+        if (filtered.length === 0) {
+          elCategoriesTaskList.innerHTML =
+            '<div class="empty-state">У цій категорії наразі немає задач.</div>';
+        } else {
+          elCategoriesTaskList.innerHTML = filtered.map(renderTaskCardHtml).join('');
+        }
+      }
+
+      function renderSettings() {
+        elViewport.setAttribute('data-theme', state.theme);
+        elViewport.setAttribute('data-text-size', state.largeText ? 'large' : 'normal');
+
+        const isDark = state.theme === 'dark';
+        elToggleTheme.setAttribute('aria-checked', isDark ? 'true' : 'false');
+        elDescTheme.textContent = isDark
+          ? 'Активна висококонтрастна темна тема (WCAG AA)'
+          : 'Активна висококонтрастна світла тема (WCAG AA)';
+
+        elToggleText.setAttribute('aria-checked', state.largeText ? 'true' : 'false');
+        elDescText.textContent = state.largeText
+          ? 'Збільшений режим активний (базовий шрифт 19px)'
+          : 'Стандартний розмір: 16px (увімкніть для 19px)';
+
+        const approxKb = (JSON.stringify(state.tasks).length / 1024).toFixed(1);
+        elStorageCount.textContent = pluralTasks(state.tasks.length) + ' (~' + approxKb + ' КБ)';
+        elStorageBackupTime.textContent = state.lastBackupAt;
+      }
+
+      function renderAll() {
+        renderDashboard();
+        renderDetails();
+        renderCategories();
+        renderSettings();
+      }
+
+      /* ======================================================================
+         6. EVENT HANDLERS
+         ====================================================================== */
+      // Top bar reset flow
+      document.getElementById('btn-reset-flow').addEventListener('click', function () {
+        state = createInitialState();
+        formDraft = { priority: 'medium', category: 'Навчання', dueDate: '2026-12-15' };
+        elAddForm.reset();
+        elInputDate.value = '2026-12-15';
+        elAddError.textContent = '';
+        elJsonPreview.hidden = true;
+        elJsonPreview.textContent = '';
+        syncAddFormSelectors();
+
+        document.querySelectorAll('.screen').forEach(function (sec) {
+          sec.classList.remove('is-active', 'exit-left', 'exit-right');
+        });
+        document.getElementById('screen-onboarding').classList.add('is-active');
+        renderAll();
+        updateTopbar();
+        showToast('Сценарій скинуто до початкового стану');
+      });
+
+      // Screen 1 -> Screen 2
+      document.getElementById('btn-start-app').addEventListener('click', function () {
+        navigateTo('dashboard');
+      });
+
+      // Screen 2 Back -> Screen 1
+      document.getElementById('btn-dash-to-onboarding').addEventListener('click', function () {
+        navigateTo('onboarding', { isBack: true });
+      });
+
+      // All generic "Назад" buttons
+      document.querySelectorAll('[data-back="true"]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          goBack();
+        });
+      });
+
+      // Bottom navigation
+      document.querySelectorAll('[data-nav]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const target = btn.getAttribute('data-nav');
+          navigateTo(target);
+        });
+      });
+
+      // FABs -> Add Task
+      function openAddScreen() {
+        elAddError.textContent = '';
+        elInputTitle.value = '';
+        elInputSubtask.value = '';
+        formDraft = {
+          priority: 'medium',
+          category: state.screen === 'categories' && state.categoryFilter !== 'all' ? state.categoryFilter : 'Навчання',
+          dueDate: '2026-12-15'
+        };
+        elInputDate.value = formDraft.dueDate;
+        syncAddFormSelectors();
+        navigateTo('add');
+        setTimeout(function () {
+          elInputTitle.focus();
+        }, 220);
+      }
+
+      document.getElementById('btn-fab-add').addEventListener('click', openAddScreen);
+      document.getElementById('btn-fab-add-cat').addEventListener('click', openAddScreen);
+
+      // Dashboard filter chips
+      elDashboardFilters.addEventListener('click', function (e) {
+        const chip = e.target.closest('[data-filter]');
+        if (!chip) return;
+        state.dashboardFilter = chip.getAttribute('data-filter');
+        renderDashboard();
+      });
+
+      // Delegated clicks on task lists (Dashboard & Categories)
+      function handleTaskListClick(e) {
+        const toggleBtn = e.target.closest('[data-toggle-task]');
+        if (toggleBtn) {
+          const id = toggleBtn.getAttribute('data-toggle-task');
+          const task = state.tasks.find(function (t) { return t.id === id; });
+          if (task) {
+            task.completed = !task.completed;
+            renderAll();
+            showToast(task.completed ? 'Задачу позначено виконаною!' : 'Задачу повернуто в роботу');
+          }
+          return;
+        }
+
+        const openBtn = e.target.closest('[data-open-task]');
+        if (openBtn) {
+          state.selectedTaskId = openBtn.getAttribute('data-open-task');
+          state.highlightTaskId = null;
+          navigateTo('details');
+        }
+      }
+
+      elDashboardTaskList.addEventListener('click', handleTaskListClick);
+      elCategoriesTaskList.addEventListener('click', handleTaskListClick);
+
+      // Add Task Form selectors
+      function syncAddFormSelectors() {
+        elPrioritySelector.querySelectorAll('.choice-btn').forEach(function (btn) {
+          const sel = btn.getAttribute('data-priority') === formDraft.priority;
+          btn.classList.toggle('is-selected', sel);
+          btn.setAttribute('aria-pressed', sel ? 'true' : 'false');
+        });
+        elCategorySelector.querySelectorAll('.choice-btn').forEach(function (btn) {
+          const sel = btn.getAttribute('data-cat') === formDraft.category;
+          btn.classList.toggle('is-selected', sel);
+          btn.setAttribute('aria-pressed', sel ? 'true' : 'false');
+        });
+        elDatePresets.querySelectorAll('.choice-btn').forEach(function (btn) {
+          const preset = btn.getAttribute('data-date-preset');
+          const sel =
+            (preset === 'today' && formDraft.dueDate === '2026-12-15') ||
+            (preset === 'tomorrow' && formDraft.dueDate === '2026-12-16') ||
+            (preset === 'week' && formDraft.dueDate === '2026-12-18');
+          btn.classList.toggle('is-selected', sel);
+        });
+      }
+
+      elPrioritySelector.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-priority]');
+        if (!btn) return;
+        formDraft.priority = btn.getAttribute('data-priority');
+        syncAddFormSelectors();
+      });
+
+      elCategorySelector.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-cat]');
+        if (!btn) return;
+        formDraft.category = btn.getAttribute('data-cat');
+        syncAddFormSelectors();
+      });
+
+      elDatePresets.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-date-preset]');
+        if (!btn) return;
+        const preset = btn.getAttribute('data-date-preset');
+        if (preset === 'today') formDraft.dueDate = '2026-12-15';
+        if (preset === 'tomorrow') formDraft.dueDate = '2026-12-16';
+        if (preset === 'week') formDraft.dueDate = '2026-12-18';
+        elInputDate.value = formDraft.dueDate;
+        syncAddFormSelectors();
+      });
+
+      elInputDate.addEventListener('change', function () {
+        formDraft.dueDate = elInputDate.value || '2026-12-15';
+        syncAddFormSelectors();
+      });
+
+      elAddForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const title = elInputTitle.value.trim();
+        if (!title) {
+          elAddError.textContent = 'Введіть назву задачі, щоб зберегти її.';
+          elInputTitle.focus();
+          return;
+        }
+        elAddError.textContent = '';
+
+        const firstSub = elInputSubtask.value.trim();
+        const dueDate = elInputDate.value || formDraft.dueDate || '2026-12-15';
+        const newId = 't' + Date.now();
+        const newTask = {
+          id: newId,
+          title: title,
+          category: formDraft.category,
+          priority: formDraft.priority,
+          dueDate: dueDate,
+          dueLabel: formatDueLabel(dueDate),
+          overdue: dueDate < '2026-12-15',
+          completed: false,
+          subtasks: firstSub ? [{ id: 's' + Date.now(), text: firstSub, done: false }] : []
+        };
+
+        state.tasks.unshift(newTask);
+        state.dashboardFilter = 'all';
+        state.highlightTaskId = newId;
+        navigateTo('dashboard');
+        showToast('Задачу «' + title + '» збережено!');
+      });
+
+      // Screen 4: Details interactive events (delegated)
+      elDetailsContent.addEventListener('click', function (e) {
+        const subBtn = e.target.closest('[data-toggle-subtask]');
+        if (subBtn) {
+          const task = state.tasks.find(function (t) { return t.id === state.selectedTaskId; });
+          if (!task) return;
+          const subId = subBtn.getAttribute('data-toggle-subtask');
+          const sub = task.subtasks.find(function (s) { return s.id === subId; });
+          if (sub) {
+            sub.done = !sub.done;
+            renderAll();
+          }
+          return;
+        }
+
+        if (e.target.closest('#btn-complete-goal')) {
+          const task = state.tasks.find(function (t) { return t.id === state.selectedTaskId; });
+          if (!task) return;
+          task.completed = !task.completed;
+          if (task.completed) {
+            task.subtasks.forEach(function (s) { s.done = true; });
+          }
+          renderAll();
+          showToast(task.completed ? 'Вітаємо! Задачу виконано' : 'Задачу повернуто в активні');
+          return;
+        }
+
+        if (e.target.closest('#btn-back-to-dash')) {
+          navigateTo('dashboard', { isBack: true });
+        }
+      });
+
+      elDetailsContent.addEventListener('submit', function (e) {
+        if (e.target && e.target.id === 'inline-subtask-form') {
+          e.preventDefault();
+          const input = document.getElementById('inline-subtask-input');
+          const text = input ? input.value.trim() : '';
+          if (!text) return;
+          const task = state.tasks.find(function (t) { return t.id === state.selectedTaskId; });
+          if (!task) return;
+          task.subtasks.push({ id: 's' + Date.now(), text: text, done: false });
+          renderAll();
+          showToast('Підзадачу додано');
+        }
+      });
+
+      // Screen 5: Category selection
+      elCategoryGrid.addEventListener('click', function (e) {
+        const card = e.target.closest('[data-cat-filter]');
+        if (!card) return;
+        state.categoryFilter = card.getAttribute('data-cat-filter');
+        renderCategories();
+      });
+
+      elBtnCatClear.addEventListener('click', function () {
+        state.categoryFilter = 'all';
+        renderCategories();
+      });
+
+      // Screen 6: Theme toggle, Text Size toggle, JSON Backup mocks
+      elToggleTheme.addEventListener('click', function () {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        renderSettings();
+        showToast(state.theme === 'dark' ? 'Увімкнено темну тему' : 'Увімкнено світлу тему');
+      });
+
+      elToggleText.addEventListener('click', function () {
+        state.largeText = !state.largeText;
+        renderSettings();
+        showToast(state.largeText ? 'Збільшений шрифт увімкнено (19px)' : 'Стандартний шрифт (16px)');
+      });
+
+      document.getElementById('btn-export-json').addEventListener('click', function () {
+        const payload = {
+          app: 'TaskFlow Mobile',
+          schemaVersion: 1,
+          exportedAt: '2026-12-15T12:30:00+02:00',
+          storage: 'local-sqlite-room',
+          tasksCount: state.tasks.length,
+          tasks: state.tasks.map(function (t) {
+            return {
+              id: t.id,
+              title: t.title,
+              category: t.category,
+              priority: t.priority,
+              dueDate: t.dueDate,
+              completed: t.completed,
+              subtasksDone: t.subtasks.filter(function (s) { return s.done; }).length + '/' + t.subtasks.length
+            };
+          })
+        };
+        const formatted = JSON.stringify(payload, null, 2);
+        state.lastExportedJson = formatted;
+        state.lastBackupAt = 'Щойно (JSON збережено локально)';
+        elJsonPreview.hidden = false;
+        elJsonPreview.textContent = formatted;
+        renderSettings();
+        showToast('Резервну копію JSON сформовано локально');
+      });
+
+      document.getElementById('btn-import-json').addEventListener('click', function () {
+        const sampleImport = {
+          id: 't-imp-' + Date.now(),
+          title: 'Повторити конспект до колоквіуму (з бекапу)',
+          category: 'Навчання',
+          priority: 'medium',
+          dueDate: '2026-12-17',
+          dueLabel: '17 гру, 18:00',
+          overdue: false,
+          completed: false,
+          subtasks: [
+            { id: 'si1', text: 'Переглянути ключові теореми', done: true },
+            { id: 'si2', text: 'Розв\'язати типові задачі', done: false }
+          ]
+        };
+
+        const alreadyImported = state.tasks.some(function (t) {
+          return t.title === sampleImport.title;
+        });
+
+        if (!alreadyImported) {
+          state.tasks.push(sampleImport);
+        }
+
+        state.lastBackupAt = 'Щойно (імпорт перевірено)';
+        elJsonPreview.hidden = false;
+        elJsonPreview.textContent = JSON.stringify({
+          status: 'ok',
+          source: 'taskflow-backup-2026-12-15.json',
+          verifiedSchema: true,
+          restoredTasks: state.tasks.length
+        }, null, 2);
+        renderAll();
+        showToast(alreadyImported ? 'Локальну копію перевірено — дані актуальні' : 'Імпортовано 1 задачу з резервної копії JSON');
+      });
+
+      // Initial render
+      renderAll();
+      updateTopbar();
+    })();
+  </script>
+</body>
+</html>
